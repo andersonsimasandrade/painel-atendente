@@ -54,3 +54,15 @@ export function locaisDoDia(dataIso: string, compromissos: Compromisso[]): Set<L
   for (const c of compromissos) if (c.local && c.inicio >= ini && c.inicio < fim) s.add(c.local);
   return s;
 }
+
+/** Sessão que cruza no tempo com a que se quer marcar (em qualquer consultório). */
+export function sobreposicao(inicioMs: number, compromissos: Compromisso[], duracaoMin = DURACAO_MIN): Compromisso | null {
+  const fimMs = inicioMs + duracaoMin * 60000;
+  return compromissos.find((c) => inicioMs < c.fim && fimMs > c.inicio) ?? null;
+}
+
+/** Texto curto do choque de horário. */
+export function avisoChoque(c: Compromisso): string {
+  const d = new Date(c.inicio - 3 * 3600000);
+  return `Atenção: choque de horário com uma sessão que começa às ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}.`;
+}

@@ -49,9 +49,9 @@ export async function rodarCheckinExercicios(): Promise<{ enviados: number; moti
     const ref = Math.max(new Date(p.enviado_em).getTime(), p.lembrete_em ? new Date(p.lembrete_em).getTime() : 0, ultimoCheckin.get(p.id) ?? 0);
     if (agora.getTime() - ref < SEMANA_MS) continue;
 
-    const c = await sb.from("ff_contatos").select("nome, ultima_instancia, resultado").eq("telefone", p.telefone).limit(1);
-    const ct = c.data?.[0] as { nome: string | null; ultima_instancia: string | null; resultado: string | null } | undefined;
-    if (!ct || ct.resultado === "perdido") continue;
+    const c = await sb.from("ff_contatos").select("nome, ultima_instancia, resultado, sem_mensagens_automaticas").eq("telefone", p.telefone).limit(1);
+    const ct = c.data?.[0] as { nome: string | null; ultima_instancia: string | null; resultado: string | null; sem_mensagens_automaticas?: boolean } | undefined;
+    if (!ct || ct.resultado === "perdido" || ct.sem_mensagens_automaticas) continue;
     const instancia = ct.ultima_instancia || (process.env.EVOLUTION_INSTANCE ?? "").trim();
     if (!instancia) continue;
 

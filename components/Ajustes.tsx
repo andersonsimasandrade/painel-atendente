@@ -8,6 +8,7 @@ import { Gatilhos } from "@/components/Gatilhos";
 import { SecaoHorarioBot } from "@/components/HorarioBot";
 import { SecaoMinhaSenha } from "@/components/MinhaSenha";
 import { SecaoAvisosCelular } from "@/components/AvisosCelular";
+import { SecaoTesteTrinks } from "@/components/TesteTrinks";
 
 /**
  * Página "Ajustes" do painel. Três seções empilhadas:
@@ -44,6 +45,7 @@ export function Ajustes() {
       <Consultores onSessaoExpirou={marcarSessao} />
       <Gatilhos onSessaoExpirou={marcarSessao} />
       <SecaoRespostas onSessaoExpirou={marcarSessao} />
+      <SecaoTesteTrinks onSessaoExpirou={marcarSessao} />
     </div>
   );
 }

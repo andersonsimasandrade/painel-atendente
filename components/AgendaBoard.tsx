@@ -38,15 +38,30 @@ function Chips({ a }: { a: AgendamentoView }) {
       {a.local && (
         <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-semibold text-ink-muted ring-1 ring-inset ring-line">{ROTULO_LOCAL[a.local] ?? a.local}</span>
       )}
-      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand ring-1 ring-inset ring-brand/25" title="Origem do contato">
-        {a.origem_canal ? ROTULO_ORIGEM[a.origem_canal] ?? a.origem_canal : "Origem não informada"}
-      </span>
+      {a.origem === "trinks" ? (
+        <span className="rounded-full bg-amber/10 px-2 py-0.5 text-[11px] font-semibold text-amber ring-1 ring-inset ring-amber/30" title="Veio da agenda da Estética Arlete: remarque ou desmarque no Trinks">
+          Trinks / Arlete
+        </span>
+      ) : (
+        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand ring-1 ring-inset ring-brand/25" title="Origem do contato">
+          {a.origem_canal ? ROTULO_ORIGEM[a.origem_canal] ?? a.origem_canal : "Origem não informada"}
+        </span>
+      )}
     </span>
   );
 }
 
 
 function LeadLine({ a }: { a: AgendamentoView }) {
+  // Horário do Trinks sem celular: não há cadastro para abrir.
+  if (!a.telefone_lead) {
+    return (
+      <div className="min-w-0">
+        <span className="truncate text-[14px] font-semibold text-ink"><Sigilo>{a.nome_lead || "Paciente"}</Sigilo></span>
+        <p className="text-[11.5px] text-ink-faint">sem celular no Trinks</p>
+      </div>
+    );
+  }
   return (
     <div className="min-w-0">
       <Link
@@ -187,7 +202,11 @@ export function AgendaBoard({ items: inicial }: { items: AgendamentoView[] }) {
                     </span>
                   )}
                 </div>
-                <Remarcar a={a} visivel onFeito={() => window.location.reload()} />
+                {a.origem === "trinks" ? (
+                  <span className="text-[12px] text-ink-faint">remarcar no Trinks</span>
+                ) : (
+                  <Remarcar a={a} visivel onFeito={() => window.location.reload()} />
+                )}
                 <a href={`/agenda?novo=1&telefone=${encodeURIComponent(a.telefone_lead)}&nome=${encodeURIComponent(a.nome_lead ?? "")}`} className="text-[12px] text-ink-muted underline-offset-2 hover:text-ink hover:underline">
                   + nova sessão
                 </a>

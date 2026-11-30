@@ -192,7 +192,7 @@ export async function montarIndicadores(desde: string, ate: string): Promise<Ind
       .gte("criado_em", ini)
       .lt("criado_em", fim)
       .limit(20000),
-    s.from("agendamentos").select("telefone_lead, status").limit(20000),
+    s.from("agendamentos").select("telefone_lead, status").or("origem.is.null,origem.neq.trinks").limit(20000),
     s.from("ff_contatos").select("telefone, fechado, valor_fechado").eq("fechado", true).limit(20000),
     s.from("trafego_google_diario").select("campanha, custo").gte("dia", desde).lte("dia", ate),
     s.from("trafego_diario").select("investimento").gte("data", desde).lte("data", ate),

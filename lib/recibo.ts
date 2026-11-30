@@ -177,10 +177,11 @@ interface Ag {
   local: string | null;
   status: string;
   enviar_recibo: boolean;
+  origem?: string | null;
 }
 
 async function carregarAg(id: string): Promise<Ag | null> {
-  const r = await getClient().from("agendamentos").select("id, telefone_lead, data_hora, local, status, enviar_recibo").eq("id", id).limit(1);
+  const r = await getClient().from("agendamentos").select("id, telefone_lead, data_hora, local, status, enviar_recibo, origem").eq("id", id).limit(1);
   return (r.data?.[0] as Ag | undefined) ?? null;
 }
 
@@ -195,6 +196,7 @@ export async function processarRecibo(agendamentoId: string): Promise<{ feito: b
   const sb = getClient();
   const ag = await carregarAg(agendamentoId);
   if (!ag || ag.status !== "compareceu") return { feito: false, motivo: "sem presença confirmada" };
+  if (ag.origem === "trinks") return { feito: false, motivo: "horário do Trinks: o recibo é da Estética Arlete" };
   const ja = await sb.from("recibos").select("estado").eq("agendamento_id", agendamentoId).limit(1);
   if (ja.data?.length) return { feito: false, motivo: "já registrado" };
   const cb = await sb.from("cobrancas").select("asaas_id, valor, status").eq("agendamento_id", agendamentoId).neq("status", "CANCELADA").limit(1);

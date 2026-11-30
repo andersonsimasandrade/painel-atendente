@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessao } from "@/lib/session";
 import { getClient } from "@/lib/db";
 import { criarAgendamento, getCompromissos, getVendedorBySlug, listarVendedores, resolverLead } from "@/lib/agenda";
-import { avisoDeslocamento, conflitoDeslocamento } from "@/lib/deslocamento";
+import { avisoChoque, avisoDeslocamento, conflitoDeslocamento, sobreposicao } from "@/lib/deslocamento";
 import { enviarTextoInstancia, numeroNoWhatsApp } from "@/lib/evolution";
 import { formatarBR } from "@/lib/slots";
 import { apenasDigitos } from "@/lib/format";
@@ -55,8 +55,11 @@ export async function POST(req: Request) {
   if (!vend) return NextResponse.json({ ok: false, error: "Nenhum consultor ativo." }, { status: 400 });
 
   // Deslocamento entre consultórios: só AVISA (o Anderson decide), nunca bloqueia a marcação manual.
-  const choque = conflitoDeslocamento(new Date(iso).getTime(), local, await getCompromissos(vend.id));
+  const compromissos = await getCompromissos(vend.id);
+  const choque = conflitoDeslocamento(new Date(iso).getTime(), local, compromissos);
+  const cruza = sobreposicao(new Date(iso).getTime(), compromissos);
   const aviso = [
+    cruza ? avisoChoque(cruza) : "",
     choque ? avisoDeslocamento(choque, local) : "",
     local === "centro" ? "Lembre de reservar a sala no Centro." : "",
   ]

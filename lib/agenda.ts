@@ -20,21 +20,28 @@ export async function getVendedorBySlug(slug: string): Promise<Vendedor | null> 
   }
 }
 
-// ISOs (data_hora) já reservados do vendedor, de ~1h atrás pra frente.
+/** Duração assumida do horário que se quer oferecer, ao conferir se ele cruza com uma sessão já marcada. */
+const DURACAO_OFERTA_MIN = 60;
+
+// Inícios (ISO) que NÃO podem ser oferecidos: todo começo que cruzaria com uma sessão já marcada (não só o começo igual).
 export async function getOcupados(vendedorId: string): Promise<Set<string>> {
   try {
     const s = getClient();
-    const desde = new Date(Date.now() - 3600000).toISOString();
+    const desde = new Date(Date.now() - 86400000).toISOString();
     const res = await s
       .from("agendamentos")
-      .select("data_hora")
+      .select("data_hora, duracao_min")
       .eq("vendedor_id", vendedorId)
       .neq("status", "cancelado")
       .gte("data_hora", desde);
     if (res.error || !res.data) return new Set();
-    return new Set(
-      res.data.map((r) => new Date((r as { data_hora: string }).data_hora).toISOString()),
-    );
+    const ocupados = new Set<string>();
+    for (const r of res.data as { data_hora: string; duracao_min: number | null }[]) {
+      const ini = new Date(r.data_hora).getTime();
+      const fim = ini + (r.duracao_min ?? 60) * 60000;
+      for (let t = ini - (DURACAO_OFERTA_MIN - 1) * 60000; t < fim; t += 60000) ocupados.add(new Date(t).toISOString());
+    }
+    return ocupados;
   } catch {
     return new Set();
   }
@@ -347,6 +354,7 @@ export async function getAgendamentosParaLembrete(): Promise<AgendamentoLembrete
         .select("id, telefone_lead, nome_lead, data_hora, vendedor_id, local")
         .in("status", ["agendado", "confirmado"])
         .is("lembrete_enviado_em", null)
+        .or("origem.is.null,origem.neq.trinks")
         .gte("data_hora", agoraISO)
         .order("data_hora", { ascending: true }),
       getVendedoresMap(),

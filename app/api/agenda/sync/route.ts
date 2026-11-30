@@ -28,16 +28,17 @@ export async function GET(req: Request) {
     const cons = a.local === "capoeiras" || a.local === "centro" ? CONSULTORIOS[a.local] : null;
     const ini = new Date(a.data_hora);
     const fim = new Date(ini.getTime() + a.duracao_min * 60000);
+    const trinks = a.origem === "trinks";
     return {
       id: a.id,
       cancelado: a.status === "cancelado",
       status: a.status,
-      titulo: `Fisioterapia${cons ? ` · ${cons.bairro}` : ""}: ${a.nome ?? a.telefone}`,
+      titulo: `Fisioterapia${trinks ? " · Trinks / Arlete" : cons ? ` · ${cons.bairro}` : ""}: ${a.nome ?? (a.telefone || "Paciente")}`,
       inicio: ini.toISOString(),
       fim: fim.toISOString(),
       local: cons ? `${cons.nome} — ${cons.linhaEndereco}` : "",
-      descricao: `Paciente: ${a.nome ?? "—"}\nWhatsApp: https://wa.me/${a.telefone}\nConsultório: ${cons ? cons.bairro : "-"}
-Origem: ${a.origem ?? "—"}\nStatus: ${a.status}${a.local === "centro" ? "\n⚠ Reservar a sala no Centro" : ""}`,
+      descricao: `Paciente: ${a.nome ?? "—"}\nWhatsApp: ${a.telefone ? `https://wa.me/${a.telefone}` : "sem número"}\nConsultório: ${cons ? cons.bairro : "-"}
+Origem: ${trinks ? "Trinks / Arlete (remarcar no Trinks)" : a.origem ?? "—"}\nStatus: ${a.status}${a.local === "centro" ? "\n⚠ Reservar a sala no Centro" : ""}`,
     };
   });
   // Tarefas de relacionamento (aprovar/fazer) também entram na agenda, no horário planejado.

@@ -8,7 +8,7 @@ import { cancelarCobranca, moverVencimento } from "@/lib/asaas";
 import { formatarBR } from "@/lib/slots";
 import { CONSULTORIOS } from "@/lib/site";
 import { cancelarAgendamento, getCompromissos, getVendedorBySlug, marcarAvisoNoHistorico, nomeAtualDe, remarcarAgendamento } from "@/lib/agenda";
-import { avisoDeslocamento, conflitoDeslocamento } from "@/lib/deslocamento";
+import { avisoChoque, avisoDeslocamento, conflitoDeslocamento, sobreposicao } from "@/lib/deslocamento";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +35,12 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     return NextResponse.json({ ok: false, error: "Corpo inválido." }, { status: 400 });
   }
   const id = String(params.id ?? "").trim();
+
+  // Horário que veio do Trinks (Estética Arlete) só se remarca ou desmarca lá: o painel não altera o Trinks.
+  const deOnde = await getClient().from("agendamentos").select("origem").eq("id", id).limit(1);
+  if ((deOnde.data?.[0] as { origem?: string | null } | undefined)?.origem === "trinks") {
+    return NextResponse.json({ ok: false, error: "Esse horário veio do Trinks / Arlete. Remarque ou desmarque no Trinks: o painel se atualiza sozinho." }, { status: 409 });
+  }
 
   if (b.cancelar === true) {
     const antes = await getClient().from("agendamentos").select("telefone_lead, nome_lead, data_hora, local, status, vendedor_id").eq("id", id).limit(1);
@@ -88,8 +94,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const atual = await getClient().from("agendamentos").select("vendedor_id").eq("id", id).limit(1);
     const dono = (atual.data?.[0] as { vendedor_id?: string } | undefined)?.vendedor_id;
     if (dono) {
-      const choque = conflitoDeslocamento(iso.getTime(), local, await getCompromissos(dono, id));
-      aviso = [choque ? avisoDeslocamento(choque, local) : "", local === "centro" ? "Lembre de reservar a sala no Centro." : ""].filter(Boolean).join(" ") || undefined;
+      const compromissos = await getCompromissos(dono, id);
+      const choque = conflitoDeslocamento(iso.getTime(), local, compromissos);
+      const cruza = sobreposicao(iso.getTime(), compromissos);
+      aviso = [cruza ? avisoChoque(cruza) : "", choque ? avisoDeslocamento(choque, local) : "", local === "centro" ? "Lembre de reservar a sala no Centro." : ""].filter(Boolean).join(" ") || undefined;
     }
   } catch {
     /* o aviso é um extra: não impede remarcar */

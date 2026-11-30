@@ -109,6 +109,11 @@ export async function mensagemPersonalizada(
 export async function criarTarefa(t: NovaTarefa): Promise<number | null> {
   const sb = getClient();
   if (t.telefone && ehNumeroInterno(t.telefone)) return null; // o Anderson e os números de teste não são pacientes
+  if (t.telefone && t.origem !== "manual") {
+    // Paciente que chegou pela Arlete (Trinks): nenhuma mensagem automática.
+    const f = await sb.from("ff_contatos").select("telefone").in("telefone", variantesTelefone(t.telefone)).eq("sem_mensagens_automaticas", true).limit(1);
+    if (f.data?.length) return null;
+  }
   const canal: CanalTarefa = t.canal ?? (t.telefone ? "whatsapp" : t.ig_id ? "instagram" : "ligacao");
   const nomeTxt = primeiroNome(t.nome);
   if (t.chave) {
@@ -329,6 +334,7 @@ export async function gerarSugestoes(): Promise<{ posSessao: number; negociacao:
     .from("agendamentos")
     .select("id, telefone_lead, nome_lead, data_hora")
     .eq("status", "compareceu")
+    .or("origem.is.null,origem.neq.trinks")
     .gte("data_hora", quarenta)
     .lte("data_hora", agora.toISOString())
     .limit(200);

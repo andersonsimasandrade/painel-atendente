@@ -31,6 +31,7 @@ export async function avaliacoesDaSemana(): Promise<LinhaAvaliacao[]> {
     .gte("data_hora", `${desde}T00:00:00-03:00`)
     .lt("data_hora", `${addDias(ate, 1)}T00:00:00-03:00`)
     .neq("status", "cancelado")
+    .or("origem.is.null,origem.neq.trinks") // relatório de anúncios: a agenda da Arlete não é resultado de campanha
     .order("data_hora", { ascending: true })
     .limit(200);
   return ((r.data ?? []) as Record<string, unknown>[]).map((x) => ({
@@ -53,6 +54,7 @@ export async function marcadasPorOrigem(desde: string, ate: string): Promise<Rec
     .gte("criado_em", `${desde}T00:00:00-03:00`)
     .lt("criado_em", `${addDias(ate, 1)}T00:00:00-03:00`)
     .neq("status", "cancelado")
+    .or("origem.is.null,origem.neq.trinks")
     .limit(5000);
   const out: Record<string, number> = {};
   for (const x of (r.data ?? []) as { origem_canal: string | null }[]) {
