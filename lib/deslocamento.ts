@@ -66,5 +66,5 @@ export function sobreposicao(inicioMs: number, compromissos: Compromisso[], dura
 /** Texto curto do choque de horário. */
 export function avisoChoque(c: Compromisso): string {
   const d = new Date(c.inicio - 3 * 3600000);
-  return `Atenção: choque de horário com uma sessão que começa às ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}.`;
+  return `Atenção: choque de horário com um compromisso ou sessão que começa às ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}.`;
 }

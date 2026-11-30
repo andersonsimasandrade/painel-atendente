@@ -5,6 +5,7 @@ import { TIPOS } from "@/lib/tarefas-tipos";
 import { tarefasParaAgenda } from "@/lib/tarefas";
 import { CONSULTORIOS } from "@/lib/site";
 import { getClient } from "@/lib/db";
+import { compromissosParaSync } from "@/lib/compromissos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,5 +79,17 @@ Origem: ${trinks ? "Trinks / Arlete (remarcar no Trinks)" : a.origem ?? "—"}\n
         .join(" | "),
     };
   });
-  return NextResponse.json({ ok: true, eventos: [...eventos, ...eventosTarefas] });
+  // Compromissos sem paciente (marcados no painel): entram na agenda e saem quando desmarcados.
+  const compromissos = await compromissosParaSync().catch(() => []);
+  const eventosCompromissos = compromissos.map((c) => ({
+    id: `c${c.id}`,
+    cancelado: c.status === "cancelado",
+    status: c.status,
+    titulo: `Compromisso: ${c.titulo}`,
+    inicio: new Date(c.inicio).toISOString(),
+    fim: new Date(c.fim).toISOString(),
+    local: "",
+    descricao: "Marcado no painel da fisioterapia (sem paciente).",
+  }));
+  return NextResponse.json({ ok: true, eventos: [...eventos, ...eventosTarefas, ...eventosCompromissos] });
 }

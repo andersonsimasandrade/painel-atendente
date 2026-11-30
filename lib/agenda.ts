@@ -3,6 +3,7 @@ import { Vendedor } from "./types";
 import { variantesTelefone } from "./telefone";
 import type { Compromisso, LocalId } from "./deslocamento";
 import { ehLocal } from "./locais";
+import { sinalizarAgenda } from "./bloqueio-sinal";
 
 export async function getVendedorBySlug(slug: string): Promise<Vendedor | null> {
   try {
@@ -36,10 +37,16 @@ export async function getOcupados(vendedorId: string): Promise<Set<string>> {
       .neq("status", "cancelado")
       .gte("data_hora", desde);
     if (res.error || !res.data) return new Set();
+    const cp = await s.from("compromissos").select("inicio, fim").eq("vendedor_id", vendedorId).eq("status", "ativo").gte("fim", desde);
+    const faixas = [
+      ...(res.data as { data_hora: string; duracao_min: number | null }[]).map((r) => {
+        const ini = new Date(r.data_hora).getTime();
+        return { ini, fim: ini + (r.duracao_min ?? 60) * 60000 };
+      }),
+      ...((cp.data ?? []) as { inicio: string; fim: string }[]).map((r) => ({ ini: new Date(r.inicio).getTime(), fim: new Date(r.fim).getTime() })),
+    ];
     const ocupados = new Set<string>();
-    for (const r of res.data as { data_hora: string; duracao_min: number | null }[]) {
-      const ini = new Date(r.data_hora).getTime();
-      const fim = ini + (r.duracao_min ?? 60) * 60000;
+    for (const { ini, fim } of faixas) {
       for (let t = ini - (DURACAO_OFERTA_MIN - 1) * 60000; t < fim; t += 60000) ocupados.add(new Date(t).toISOString());
     }
     return ocupados;
@@ -62,7 +69,10 @@ export async function getCompromissos(vendedorId: string, ignorarId?: string): P
     if (ignorarId) q = q.neq("id", ignorarId);
     const res = await q;
     if (res.error || !res.data) return [];
-    return (res.data as { data_hora: string; duracao_min: number | null; local: string | null }[]).map((r) => {
+    // compromissos sem paciente: contam no choque de horário, sem regra de deslocamento
+    const cp = await getClient().from("compromissos").select("inicio, fim").eq("vendedor_id", vendedorId).eq("status", "ativo").gte("fim", desde);
+    const proprios: Compromisso[] = ((cp.data ?? []) as { inicio: string; fim: string }[]).map((r) => ({ inicio: new Date(r.inicio).getTime(), fim: new Date(r.fim).getTime(), local: null }));
+    const sessoes = (res.data as { data_hora: string; duracao_min: number | null; local: string | null }[]).map((r) => {
       const inicio = new Date(r.data_hora).getTime();
       return {
         inicio,
@@ -70,6 +80,7 @@ export async function getCompromissos(vendedorId: string, ignorarId?: string): P
         local: ehLocal(r.local) ? (r.local as LocalId) : null,
       };
     });
+    return [...sessoes, ...proprios];
   } catch {
     return [];
   }
@@ -134,6 +145,14 @@ async function nomesDosContatos(): Promise<Map<string, string>> {
   return m;
 }
 
+/** O paciente está marcado para não receber nenhuma mensagem automática? */
+export async function pacienteSemMensagens(telefone: string): Promise<boolean> {
+  const v = variantesTelefone(telefone);
+  if (!v.length) return false;
+  const r = await getClient().from("ff_contatos").select("telefone").in("telefone", v).eq("sem_mensagens_automaticas", true).limit(1);
+  return !!r.data?.length;
+}
+
 export async function nomeAtualDe(telefone: string, fallback: string | null): Promise<string | null> {
   const r = await getClient().from("ff_contatos").select("nome").in("telefone", variantesTelefone(telefone)).limit(1);
   const n = ((r.data?.[0] as { nome?: string | null } | undefined)?.nome ?? "").trim();
@@ -154,6 +173,9 @@ export type AgendamentoView = {
   vendedor_slug: string;
   local: string | null;
   origem_canal: string | null;
+  bloqueio_situacao: string | null;
+  bloqueio_erro: string | null;
+  bloqueio_conflito: number | null;
 };
 
 export type AgendamentoLembrete = {
@@ -178,6 +200,9 @@ type AgRow = {
   vendedor_id: string;
   local?: string | null;
   origem_canal?: string | null;
+  bloqueio_situacao?: string | null;
+  bloqueio_erro?: string | null;
+  bloqueio_conflito?: number | null;
 };
 
 /** Consultores ativos (p/ o filtro do admin). Vazio em erro — fail-safe. */
@@ -220,7 +245,7 @@ export async function listarAgendamentos(slug?: string): Promise<AgendamentoView
       s
         .from("agendamentos")
         .select(
-          "id, telefone_lead, nome_lead, data_hora, status, origem, lembrete_enviado_em, vendedor_id, local, origem_canal",
+          "id, telefone_lead, nome_lead, data_hora, status, origem, lembrete_enviado_em, vendedor_id, local, origem_canal, bloqueio_situacao, bloqueio_erro, bloqueio_conflito",
         )
         .neq("status", "cancelado")
         .gte("data_hora", desde)
@@ -243,6 +268,9 @@ export async function listarAgendamentos(slug?: string): Promise<AgendamentoView
         vendedor_slug: v?.slug ?? "",
         local: r.local ?? null,
         origem_canal: r.origem_canal ?? null,
+        bloqueio_situacao: r.bloqueio_situacao ?? null,
+        bloqueio_erro: r.bloqueio_erro ?? null,
+        bloqueio_conflito: r.bloqueio_conflito ?? null,
       };
     });
     return slug ? out.filter((a) => a.vendedor_slug === slug) : out;
@@ -362,7 +390,12 @@ export async function getAgendamentosParaLembrete(): Promise<AgendamentoLembrete
     ]);
     if (res.error || !res.data) return [];
     const nomes = await nomesDosContatos();
+    // Paciente "sem mensagens automáticas" (ex.: veio pela Arlete ou o Anderson pediu): nenhum lembrete.
+    const calados = await s.from("ff_contatos").select("telefone").eq("sem_mensagens_automaticas", true).limit(5000);
+    if (calados.error) return []; // na dúvida não envia; a próxima rodada tenta de novo
+    const semAuto = new Set(((calados.data ?? []) as { telefone: string }[]).map((c) => chave8(c.telefone)));
     return (res.data as unknown as AgRow[])
+      .filter((r) => !semAuto.has(chave8(r.telefone_lead)))
       .map((r) => {
         const v = vmap.get(r.vendedor_id);
         return {
@@ -422,6 +455,7 @@ export async function criarAgendamento(a: {
     }
     const novoId = (res.data?.[0] as { id: string })?.id ?? "";
     if (novoId) await registrarHistorico({ agendamentoId: novoId, telefone: a.telefone, tipo: "criado", para: { data_hora: a.dataHora, local: a.local ?? null }, origem: a.origem });
+    sinalizarAgenda();
     return { ok: true, id: novoId };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Erro ao gravar." };
@@ -508,6 +542,7 @@ export async function remarcarAgendamento(
         para: { data_hora: dataHoraIso, local },
       });
     }
+    sinalizarAgenda();
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Erro ao remarcar." };
@@ -526,6 +561,7 @@ export async function cancelarAgendamento(id: string, vendedorId?: string): Prom
     if (!res.data?.length) return { ok: false, error: "Agendamento não encontrado." };
     await sb.from("conversoes").update({ status: "ignorado", resposta: "agendamento cancelado" }).eq("agendamento_id", id).eq("status", "pendente");
     if (antes) await registrarHistorico({ agendamentoId: id, telefone: antes.telefone_lead, tipo: "cancelado", de: { data_hora: antes.data_hora, local: antes.local } });
+    sinalizarAgenda();
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Erro ao cancelar." };

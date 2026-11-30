@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessao } from "@/lib/session";
 import { getClient } from "@/lib/db";
-import { criarAgendamento, getCompromissos, getVendedorBySlug, listarVendedores, resolverLead } from "@/lib/agenda";
+import { criarAgendamento, getCompromissos, getVendedorBySlug, listarVendedores, pacienteSemMensagens, resolverLead } from "@/lib/agenda";
 import { avisoChoque, avisoDeslocamento, conflitoDeslocamento, sobreposicao } from "@/lib/deslocamento";
 import { enviarTextoInstancia, numeroNoWhatsApp } from "@/lib/evolution";
 import { formatarBR } from "@/lib/slots";
@@ -40,7 +40,9 @@ export async function POST(req: Request) {
   // Valor combinado desta sessão (opcional): aceita "150" ou "150,00".
   const valorTxt = String(b.valor ?? "").replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
   const valor = valorTxt && Number.isFinite(Number(valorTxt)) && Number(valorTxt) >= 0 && Number(valorTxt) < 100000 ? Number(valorTxt) : null;
-  const confirmar = b.confirmar === true;
+  // Paciente sem mensagens automáticas: a confirmação não sai, mesmo com a caixa marcada.
+  const calado = await pacienteSemMensagens(telefone);
+  const confirmar = b.confirmar === true && !calado;
 
   if (telefone.length < 10 || telefone.length > 15)
     return NextResponse.json({ ok: false, error: "Informe o WhatsApp com DDD." }, { status: 400 });
@@ -66,6 +68,7 @@ export async function POST(req: Request) {
     cruza ? avisoChoque(cruza) : "",
     choque ? avisoDeslocamento(choque, local) : "",
     local === "centro" ? "Lembre de reservar a sala no Centro." : "",
+    calado && b.confirmar === true ? "Paciente sem mensagens automáticas: a confirmação não foi enviada." : "",
   ]
     .filter(Boolean)
     .join(" ");

@@ -10,6 +10,7 @@ import { destinatariosAlerta } from "./config";
 import { ehNumeroInterno } from "./numeros-internos";
 import { enviarAviso } from "./push";
 import { formatarBR } from "./slots";
+import { sinalizarAgenda } from "./bloqueio-sinal";
 
 export const LOCAL_ARLETE = "capoeiras"; // a Estética Arlete é o consultório de Capoeiras
 const DIA = 86400000;
@@ -109,13 +110,24 @@ async function choques(vendedorId: string, id: string, inicio: number, durMin: n
     .neq("id", id)
     .gte("data_hora", new Date(inicio - DIA).toISOString())
     .lt("data_hora", new Date(inicio + durMin * 60000).toISOString());
-  return ((r.data ?? []) as { nome_lead: string | null; data_hora: string; duracao_min: number | null }[])
+  const consultas = ((r.data ?? []) as { nome_lead: string | null; data_hora: string; duracao_min: number | null }[])
     .filter((o) => new Date(o.data_hora).getTime() + (o.duracao_min ?? 60) * 60000 > inicio)
     .map((o) => ({ nome: o.nome_lead ?? "Paciente", data_hora: o.data_hora }));
+  const c = await getClient()
+    .from("compromissos")
+    .select("titulo, inicio, fim")
+    .eq("vendedor_id", vendedorId)
+    .eq("status", "ativo")
+    .gte("inicio", new Date(inicio - DIA).toISOString())
+    .lt("inicio", new Date(inicio + durMin * 60000).toISOString());
+  const proprios = ((c.data ?? []) as { titulo: string; inicio: string; fim: string }[])
+    .filter((o) => new Date(o.fim).getTime() > inicio)
+    .map((o) => ({ nome: o.titulo, data_hora: o.inicio }));
+  return [...consultas, ...proprios];
 }
 
 /** Push no celular + WhatsApp ao Anderson. Roda em segundo plano para a resposta ao Trinks ser rápida. */
-function avisarAnderson(titulo: string, corpo: string, tag: string): void {
+export function avisarAnderson(titulo: string, corpo: string, tag: string): void {
   void (async () => {
     await enviarAviso({ titulo, corpo: corpo.replace(/\n/g, " · "), url: "/agenda", tag }).catch((e) => console.error("[trinks] push:", e));
     const instancia = (process.env.EVOLUTION_INSTANCE ?? "").trim();
@@ -166,7 +178,8 @@ export async function processarAvisoTrinks(b: Record<string, unknown>): Promise<
   const nome = texto(paciente.nome, 120) || null;
   if (nome && /^bloqueio\b/i.test(nome)) return { status: 200, corpo: { ok: true, ignorado: "bloqueio da fisioterapia" } };
   const nosso = await sb.from("agendamentos").select("id").eq("bloqueio_trinks_id", trinksId).limit(1);
-  if (nosso.data?.length) return { status: 200, corpo: { ok: true, ignorado: "bloqueio da fisioterapia" } };
+  const nossoCp = await sb.from("compromissos").select("id").eq("bloqueio_trinks_id", trinksId).limit(1);
+  if (nosso.data?.length || nossoCp.data?.length) return { status: 200, corpo: { ok: true, ignorado: "bloqueio da fisioterapia" } };
 
   const q = await sb.from("agendamentos").select(CAMPOS).eq("trinks_agendamento_id", trinksId).limit(1);
   if (q.error) return erro("Banco indisponível. Tente de novo.", 503);
@@ -270,6 +283,7 @@ export async function processarAvisoTrinks(b: Record<string, unknown>): Promise<
   }
 
   await registrarEvento(trinksId, acao, enviadoEm);
+  if (vinculado) sinalizarAgenda(); // a recepção lançou o mesmo horário: o nosso bloqueio sobra
 
   const conflitos = await choques(vend.id, id, inicioMs, dur).catch(() => []);
   if (novidade && !vinculado && inicioMs > Date.now() - DIA) {

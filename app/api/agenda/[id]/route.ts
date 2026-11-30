@@ -7,7 +7,7 @@ import { conversaEmAndamento, enviarPartes, registrarNaConversa } from "@/lib/co
 import { cancelarCobranca, moverVencimento } from "@/lib/asaas";
 import { formatarBR } from "@/lib/slots";
 import { CONSULTORIOS } from "@/lib/site";
-import { cancelarAgendamento, getCompromissos, getVendedorBySlug, marcarAvisoNoHistorico, nomeAtualDe, remarcarAgendamento } from "@/lib/agenda";
+import { cancelarAgendamento, getCompromissos, getVendedorBySlug, marcarAvisoNoHistorico, nomeAtualDe, pacienteSemMensagens, remarcarAgendamento } from "@/lib/agenda";
 import { avisoChoque, avisoDeslocamento, conflitoDeslocamento, sobreposicao } from "@/lib/deslocamento";
 import { ehLocal } from "@/lib/locais";
 
@@ -44,10 +44,16 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const id = String(params.id ?? "").trim();
 
   // Horário que veio do Trinks (Estética Arlete) só se remarca ou desmarca lá: o painel não altera o Trinks.
-  const deOnde = await getClient().from("agendamentos").select("origem").eq("id", id).limit(1);
-  if ((deOnde.data?.[0] as { origem?: string | null } | undefined)?.origem === "trinks") {
+  const deOnde = await getClient().from("agendamentos").select("origem, trinks_agendamento_id, telefone_lead").eq("id", id).limit(1);
+  const de = deOnde.data?.[0] as { origem?: string | null; trinks_agendamento_id?: number | null; telefone_lead?: string } | undefined;
+  if (de?.origem === "trinks" || de?.trinks_agendamento_id) {
     return NextResponse.json({ ok: false, error: "Esse horário veio do Trinks / Arlete. Remarque ou desmarque no Trinks: o painel se atualiza sozinho." }, { status: 409 });
   }
+
+  // Paciente sem mensagens automáticas: remarcar ou desmarcar não envia nada.
+  const calado = de?.telefone_lead ? await pacienteSemMensagens(de.telefone_lead) : false;
+  const notaCalado = calado ? "Paciente sem mensagens automáticas: nada foi enviado a ele." : "";
+  if (calado) b.avisar = false;
 
   if (b.cancelar === true) {
     const antes = await getClient().from("agendamentos").select("telefone_lead, nome_lead, data_hora, local, status, vendedor_id").eq("id", id).limit(1);
@@ -83,7 +89,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       }
       await marcarAvisoNoHistorico(id, avisos.cancelamento, "cancelado");
     }
-    return NextResponse.json({ ok: true, avisos });
+    return NextResponse.json({ ok: true, avisos, aviso: notaCalado || undefined });
   }
 
   const data = String(b.data ?? "");
@@ -156,5 +162,5 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     }
   }
   if (avisos) await marcarAvisoNoHistorico(id, avisos.cancelamento && avisos.confirmacao);
-  return NextResponse.json({ ok: true, aviso, avisos });
+  return NextResponse.json({ ok: true, aviso: [aviso, notaCalado].filter(Boolean).join(" ") || undefined, avisos });
 }

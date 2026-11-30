@@ -15,5 +15,7 @@ export async function register() {
     iniciarRelogioProspeccao();
     const { iniciarRelogioPush } = await import("./lib/push");
     iniciarRelogioPush();
+    const { iniciarRelogioBloqueio } = await import("./lib/trinks-bloqueio");
+    iniciarRelogioBloqueio();
   }
 }

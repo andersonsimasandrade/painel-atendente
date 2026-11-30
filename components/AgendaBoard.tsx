@@ -9,6 +9,7 @@ import { formatPhone } from "@/lib/format";
 import { Panel } from "./Panel";
 import { EmptyState } from "./EmptyState";
 import { Sigilo } from "./Sigilo";
+import { SeloBloqueio } from "@/components/SeloBloqueio";
 
 // Estilo de cada status do agendamento (distinto do StageBadge do funil).
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -196,6 +197,7 @@ export function AgendaBoard({ items: inicial }: { items: AgendamentoView[] }) {
                 <div className="ml-auto flex items-center gap-2.5">
                   <span className="text-[12.5px] text-ink">{formatarBR(a.data_hora)}</span>
                   <StatusPill status={a.status} />
+                  <SeloBloqueio situacao={a.bloqueio_situacao} erro={a.bloqueio_erro} conflito={a.bloqueio_conflito} />
                   {a.lembrete_enviado_em && (
                     <span className="text-[11px] text-ink-faint" title="Lembrete já enviado">
                       ⏰
