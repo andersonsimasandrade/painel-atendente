@@ -7,7 +7,7 @@ import { Remarcar } from "@/components/Remarcar";
 import { HistoricoAgendamento } from "@/components/HistoricoAgendamento";
 import type { ResumoPacote, SessaoPaciente } from "@/lib/sessoes-paciente";
 
-const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro" };
+const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro", domiciliar: "Domiciliar" };
 const ROTULO: Record<string, string> = {
   agendado: "Marcada",
   confirmado: "Confirmada",

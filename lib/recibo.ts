@@ -12,6 +12,7 @@ import { registrarNaConversa } from "./confirmacao-envio";
 import { assinaturaProfissional } from "./devolutivas";
 import { valorDaSessao } from "./asaas";
 import { CONSULTORIOS, CREFITO, MARCA, PROFISSIONAL, SLOGAN } from "./site";
+import { ehLocal, type LocalAtendimento } from "./locais";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -59,8 +60,10 @@ const numFmt = (n: number) => String(n).padStart(6, "0");
 /** Nome curto do espaço onde a sessão foi feita (vai na mensagem do WhatsApp). */
 const nomeDoLocal = (l: "capoeiras" | "centro") => (l === "centro" ? "Espaço Beira Mar" : CONSULTORIOS[l].nome);
 /** Local por extenso, com o endereço, para ficar registrado no recibo. */
-const ondeDoRecibo = (l: "capoeiras" | "centro") =>
-  l === "centro"
+const ondeDoRecibo = (l: LocalAtendimento) =>
+  l === "domiciliar"
+    ? "em atendimento domiciliar"
+    : l === "centro"
     ? "no Espaço Beira Mar, Sala 06 (R. Altamiro Guimarães, 190, Centro, Florianópolis/SC)"
     : "no Consultório Capoeiras, dentro da Estética Arlete (Rua Joaquim Carneiro, 207, Capoeiras, Florianópolis/SC)";
 
@@ -71,7 +74,7 @@ export interface DadosRecibo {
   cpf: string | null;
   valor: number;
   dataSessao: string; // AAAA-MM-DD
-  local: "capoeiras" | "centro" | null;
+  local: LocalAtendimento | null;
   emitidoEm: string; // ISO
 }
 
@@ -178,10 +181,14 @@ interface Ag {
   status: string;
   enviar_recibo: boolean;
   origem?: string | null;
+  valor?: number | null;
 }
 
+/** Valor gravado na sessão (ex.: domiciliar combinado); sem ele, o valor padrão. */
+const valorCombinado = (ag: Ag) => (ag.valor != null ? Number(ag.valor) : valorDaSessao());
+
 async function carregarAg(id: string): Promise<Ag | null> {
-  const r = await getClient().from("agendamentos").select("id, telefone_lead, data_hora, local, status, enviar_recibo, origem").eq("id", id).limit(1);
+  const r = await getClient().from("agendamentos").select("id, telefone_lead, data_hora, local, status, enviar_recibo, origem, valor").eq("id", id).limit(1);
   return (r.data?.[0] as Ag | undefined) ?? null;
 }
 
@@ -201,7 +208,7 @@ export async function processarRecibo(agendamentoId: string): Promise<{ feito: b
   if (ja.data?.length) return { feito: false, motivo: "já registrado" };
   const cb = await sb.from("cobrancas").select("asaas_id, valor, status").eq("agendamento_id", agendamentoId).neq("status", "CANCELADA").limit(1);
   const cobranca = cb.data?.[0] as { asaas_id: string; valor: number; status: string } | undefined;
-  const valor = cobranca ? Number(cobranca.valor) : valorDaSessao();
+  const valor = cobranca ? Number(cobranca.valor) : valorCombinado(ag);
 
   if (!ag.enviar_recibo) {
     await sb.from("recibos").insert({ agendamento_id: ag.id, telefone: ag.telefone_lead, valor, data_sessao: diaSP(ag.data_hora), local: ag.local, estado: "dispensado", cobranca_asaas_id: cobranca?.asaas_id ?? null });
@@ -223,7 +230,7 @@ export async function enviarReciboManual(agendamentoId: string): Promise<R> {
   if (antigo?.estado === "enviado") return { ok: false, error: "O recibo desta sessão já foi enviado." };
   const cb = await sb.from("cobrancas").select("asaas_id, valor").eq("agendamento_id", agendamentoId).neq("status", "CANCELADA").limit(1);
   const cobranca = cb.data?.[0] as { asaas_id: string; valor: number } | undefined;
-  return emitirEEnviar(ag, cobranca ? Number(cobranca.valor) : valorDaSessao(), cobranca?.asaas_id ?? null, antigo?.id);
+  return emitirEEnviar(ag, cobranca ? Number(cobranca.valor) : valorCombinado(ag), cobranca?.asaas_id ?? null, antigo?.id);
 }
 
 async function emitirEEnviar(ag: Ag, valor: number, asaasId: string | null, reciboId?: string): Promise<R> {
@@ -250,13 +257,13 @@ async function emitirEEnviar(ag: Ag, valor: number, asaasId: string | null, reci
     numero = Number((i.data[0] as { numero: number }).numero);
   }
 
-  const local = ag.local === "capoeiras" || ag.local === "centro" ? ag.local : null;
+  const local = ehLocal(ag.local) ? ag.local : null;
   const bytes = await gerarPdfRecibo({ numero, nome, cpf, valor, dataSessao: diaSP(ag.data_hora), local, emitidoEm: new Date().toISOString() }, await assinaturaProfissional());
   const primeiro = nome.split(/\s+/)[0];
   const arquivo = `Recibo ${numFmt(numero)} - ${primeiro}.pdf`;
   const caption =
     `Olá, ${primeiro}! 😊\n\n` +
-    `Segue o seu recibo da sessão de fisioterapia do dia ${dataBR(diaSP(ag.data_hora))}${local ? `, realizada no ${nomeDoLocal(local)}` : ""}.\n\n` +
+    `Segue o seu recibo da sessão de fisioterapia do dia ${dataBR(diaSP(ag.data_hora))}${local ? `, realizada ${local === "domiciliar" ? "em atendimento domiciliar" : `no ${nomeDoLocal(local)}`}` : ""}.\n\n` +
     `Obrigado pela confiança! 🙏`;
   const canal = await canalDaConversa(ag.telefone_lead);
   const e = await enviarMidiaWhatsApp(ag.telefone_lead, { mediatype: "document", mimetype: "application/pdf", media: Buffer.from(bytes).toString("base64"), fileName: arquivo, caption }, canal.instancia);

@@ -10,7 +10,7 @@ import type { NivelAlerta, PacienteTratamento } from "@/lib/pacientes-tratamento
 const dm = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
 const dmHora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro" };
+const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro", domiciliar: "Domiciliar" };
 
 const COR: Record<NivelAlerta, string> = { alto: "#E05C5C", medio: "#E0A23C", info: "#39B7C4" };
 

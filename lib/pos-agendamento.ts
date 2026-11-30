@@ -14,6 +14,7 @@ import { formatarBR } from "./slots";
 import { cobrancaAutomatica, cobrarSessao } from "./asaas";
 import { destinatariosAlerta } from "./config";
 import { enviarTextoInstancia } from "./evolution";
+import { ehLocal, type LocalAtendimento } from "./locais";
 
 const ESPERA_MIN = 30;
 const SEM_ESPERA_MS = 24 * 3600 * 1000;
@@ -28,13 +29,15 @@ export function mensagemPedidoDados(o: { nome: string | null; falta: CampoCad[];
  * dados "do nada", se apresenta, diz que é para confirmar a consulta (dia, hora e endereço) e só então pede o que falta.
  * Três mensagens curtas, para ler fácil no celular.
  */
-export function partesApresentacaoEPedido(o: { nome: string | null; falta: CampoCad[]; link: string; iso: string; local: "capoeiras" | "centro" }): string[] {
+export function partesApresentacaoEPedido(o: { nome: string | null; falta: CampoCad[]; link: string; iso: string; local: LocalAtendimento }): string[] {
   const primeiro = (o.nome ?? "").trim().split(/\s+/)[0];
-  const cons = CONSULTORIOS[o.local];
-  const endereco = cons.linhaEndereco.includes(cons.complemento) ? cons.linhaEndereco : `${cons.linhaEndereco} (${cons.complemento})`;
+  const cons = o.local === "domiciliar" ? null : CONSULTORIOS[o.local];
+  const onde = cons
+    ? `📍 *${cons.nome}*\n${cons.linhaEndereco.includes(cons.complemento) ? cons.linhaEndereco : `${cons.linhaEndereco} (${cons.complemento})`}`
+    : "🏠 *Atendimento domiciliar*, no seu endereço";
   return [
     `Olá${primeiro ? `, ${primeiro}` : ""}! Tudo bem? 😊\n\nAqui é do consultório do fisioterapeuta Anderson Andrade (${CREFITO}).\n\nEstou passando para confirmar a sua consulta com ele:`,
-    `📅 *${formatarBR(o.iso)}*\n\n📍 *${cons.nome}*\n${endereco}`,
+    `📅 *${formatarBR(o.iso)}*\n\n${onde}`,
     `Para deixar tudo certo e finalizar o seu cadastro, preciso ${textoPedidoDados(o.falta)}. Leva 2 minutos:\n${o.link}`,
   ];
 }
@@ -44,7 +47,7 @@ interface Pedido {
   telefone: string;
   nome: string | null;
   iso: string;
-  local: "capoeiras" | "centro";
+  local: LocalAtendimento;
   primeiraVez: boolean;
   instancia?: string; // número que atende (padrão: o da conversa)
 }
@@ -143,7 +146,7 @@ async function enviarConfirmacaoPendente(a: Pendente): Promise<boolean> {
   // Trava: só quem conseguir limpar a marca envia (evita mensagem em dobro entre o relógio e o cadastro).
   const trava = await sb.from("agendamentos").update({ confirmacao_pendente_ate: null }).eq("id", a.id).not("confirmacao_pendente_ate", "is", null).select("id");
   if (!trava.data?.length) return false;
-  const local = a.local === "centro" ? "centro" : "capoeiras";
+  const local: LocalAtendimento = ehLocal(a.local) ? a.local : "capoeiras";
   const v = variantesTelefone(a.telefone_lead);
   const [anteriores, c] = await Promise.all([
     sb.from("agendamentos").select("id", { count: "exact", head: true }).in("telefone_lead", v).neq("status", "cancelado").neq("id", a.id),

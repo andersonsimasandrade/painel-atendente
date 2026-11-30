@@ -32,6 +32,7 @@ export function selecionarLembretes<T extends { data_hora: string }>(
 const LUGAR: Record<string, string> = {
   capoeiras: " no consultório de Capoeiras (Rua Joaquim Carneiro, 207, dentro da Estética Arlete)",
   centro: " no consultório do Centro (R. Altamiro Guimarães, 190, Sala 06, Espaço Beira Mar)",
+  domiciliar: " em atendimento domiciliar, no seu endereço",
 };
 
 // Lembrete da consulta (~3h antes). Tom da marca: acolhedor e claro.
@@ -49,6 +50,6 @@ export function mensagemLembrete(
   return (
     `Olá${primeiro ? ", " + primeiro : ""}! Passando para lembrar da sua consulta de hoje, às *${hora}*${lugar}. 😊\n\n` +
     estacionamento +
-    `Se tiver exames, leve para o atendimento. Qualquer imprevisto, é só avisar por aqui. Até logo!`
+    `Se tiver exames, ${local === "domiciliar" ? "deixe separado" : "leve para o atendimento"}. Qualquer imprevisto, é só avisar por aqui. Até logo!`
   );
 }

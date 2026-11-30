@@ -8,7 +8,7 @@ export function Remarcar({ a, onFeito, visivel = false }: { a: { id: string; dat
   const dt = new Date(new Date(a.data_hora).getTime() - 3 * 3600 * 1000).toISOString();
   const [data, setData] = useState(dt.slice(0, 10));
   const [hora, setHora] = useState(dt.slice(11, 16));
-  const [local, setLocal] = useState<"capoeiras" | "centro">(a.local === "centro" ? "centro" : "capoeiras");
+  const [local, setLocal] = useState<"capoeiras" | "centro" | "domiciliar">(a.local === "centro" || a.local === "domiciliar" ? a.local : "capoeiras");
   const [msg, setMsg] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [avisar, setAvisar] = useState(true);
@@ -60,9 +60,10 @@ export function Remarcar({ a, onFeito, visivel = false }: { a: { id: string; dat
     <span className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-line bg-white/[0.02] p-2">
       <input type="date" value={data} onChange={(e) => setData(e.target.value)} className={campo} />
       <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} />
-      <select value={local} onChange={(e) => setLocal(e.target.value as "capoeiras" | "centro")} className={campo}>
+      <select value={local} onChange={(e) => setLocal(e.target.value as "capoeiras" | "centro" | "domiciliar")} className={campo}>
         <option value="capoeiras" style={{ color: "var(--c-ink)", background: "var(--c-surface2)" }}>Capoeiras</option>
         <option value="centro" style={{ color: "var(--c-ink)", background: "var(--c-surface2)" }}>Centro</option>
+        <option value="domiciliar" style={{ color: "var(--c-ink)", background: "var(--c-surface2)" }}>Domiciliar</option>
       </select>
       <label className="flex w-full items-center gap-2 text-[11.5px] text-ink-muted">
         <input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} />

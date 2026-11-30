@@ -6,12 +6,13 @@
 // Server-only.
 import { getClient } from "./db";
 import { variantesTelefone } from "./telefone";
+import { ehLocal, type LocalAtendimento } from "./locais";
 
 export interface SessaoPaciente {
   id: string;
   data_hora: string;
   status: "agendado" | "confirmado" | "compareceu" | "faltou" | "cancelado" | string;
-  local: "capoeiras" | "centro" | null;
+  local: LocalAtendimento | null;
   duracao_min: number;
   remarcacoes: number; // quantas vezes esta consulta foi remarcada
   cobranca: { status: string; valor: number; vencimento: string } | null; // cobrança da sessão no Asaas
@@ -54,7 +55,7 @@ export async function listarSessoesPaciente(telefone: string): Promise<{ sessoes
     id: String(r.id),
     data_hora: String(r.data_hora),
     status: String(r.status),
-    local: r.local === "capoeiras" || r.local === "centro" ? (r.local as "capoeiras" | "centro") : null,
+    local: ehLocal(r.local) ? r.local : null,
     duracao_min: Number(r.duracao_min) || 60,
     remarcacoes: remarc.get(String(r.id)) ?? 0,
     cobranca: cobr.get(String(r.id)) ?? null,

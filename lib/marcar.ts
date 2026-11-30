@@ -34,7 +34,8 @@ export async function horariosLivres(dias = 8): Promise<{ ok: boolean; dias: Slo
 
   const linhas: string[] = [];
   for (const d of lista) {
-    const locaisDia = locaisDoDia(d.dataIso, compromissos);
+    // Para a regra do "dia de um consultório", o domiciliar não conta (o deslocamento dele já é conferido horário a horário).
+    const locaisDia = new Set([...locaisDoDia(d.dataIso, compromissos)].filter((l) => l !== "domiciliar"));
     const so = locaisDia.size === 1 ? [...locaisDia][0] : null; // dia já "de" um consultório
     const horas: string[] = [];
     for (const s of d.slots) {

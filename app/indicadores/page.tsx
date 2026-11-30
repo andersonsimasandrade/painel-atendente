@@ -196,7 +196,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
                   <Link href={`/leads/${encodeURIComponent(a.telefone)}`} className="font-semibold text-ink underline-offset-2 hover:underline">
                     {a.nome || formatPhone(a.telefone)}
                   </Link>
-                  <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-semibold text-ink-muted">{a.local === "capoeiras" ? "Capoeiras" : a.local === "centro" ? "Centro" : "Local não informado"}</span>
+                  <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-semibold text-ink-muted">{a.local === "capoeiras" ? "Capoeiras" : a.local === "centro" ? "Centro" : a.local === "domiciliar" ? "Domiciliar" : "Local não informado"}</span>
                   <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand">
                     {a.origem_canal ? ({ google: "Google", meta: "Meta", instagram: "Instagram", indicacao: "Indicação", site: "Site", youtube: "YouTube" } as Record<string, string>)[a.origem_canal] ?? a.origem_canal : "Origem não informada"}
                   </span>

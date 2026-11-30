@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { EntradaHistorico } from "@/lib/agenda";
 
-const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro" };
+const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro", domiciliar: "Domiciliar" };
 
 const quando = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });

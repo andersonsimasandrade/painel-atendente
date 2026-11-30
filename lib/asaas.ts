@@ -95,7 +95,9 @@ export async function cobrarSessao(o: { agendamentoId: string; telefone: string;
   if (!cli.ok) return cli;
   const dia = spDia(o.iso);
   const venc = dia < hojeSP() ? hojeSP() : dia;
-  const valor = valorDaSessao();
+  const ag = await sb.from("agendamentos").select("valor").eq("id", o.agendamentoId).limit(1);
+  const combinado = (ag.data?.[0] as { valor?: number | null } | undefined)?.valor;
+  const valor = combinado != null ? Number(combinado) : valorDaSessao();
   const p = await chamar<{ id: string; invoiceUrl?: string; status?: string }>("POST", "/payments", {
     customer: cli.cliente,
     billingType: "UNDEFINED", // o paciente escolhe como pagar (PIX ou cartão) na página do Asaas

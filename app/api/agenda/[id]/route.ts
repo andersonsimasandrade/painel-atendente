@@ -9,9 +9,16 @@ import { formatarBR } from "@/lib/slots";
 import { CONSULTORIOS } from "@/lib/site";
 import { cancelarAgendamento, getCompromissos, getVendedorBySlug, marcarAvisoNoHistorico, nomeAtualDe, remarcarAgendamento } from "@/lib/agenda";
 import { avisoChoque, avisoDeslocamento, conflitoDeslocamento, sobreposicao } from "@/lib/deslocamento";
+import { ehLocal } from "@/lib/locais";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** " (Centro)", " (atendimento domiciliar)" ou nada, para os avisos ao paciente. */
+function rotuloDoLocal(l: string | null): string {
+  if (!ehLocal(l)) return "";
+  return l === "domiciliar" ? " (atendimento domiciliar)" : ` (${CONSULTORIOS[l].bairro})`;
+}
 
 // PATCH /api/agenda/[id]
 //   { data: "AAAA-MM-DD", hora: "HH:MM", local: "capoeiras"|"centro" } → REMARCAR (muda também no Google Agenda)
@@ -60,7 +67,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
           const nomeCerto = await nomeAtualDe(era.telefone_lead, era.nome_lead);
           const primeiro = nomeCerto ? nomeCerto.trim().split(/\s+/)[0] : "";
           const ola = (await conversaEmAndamento(era.telefone_lead)) ? "" : primeiro ? `Olá, ${primeiro}! ` : "Olá! ";
-          const onde = era.local === "capoeiras" || era.local === "centro" ? ` (${CONSULTORIOS[era.local].bairro})` : "";
+          const onde = rotuloDoLocal(era.local);
           const msg = `${ola}Passando para avisar que a sua consulta de *${formatarBR(era.data_hora)}*${onde} foi desmarcada. 😊\nQuando quiser marcar um novo horário, é só me avisar por aqui.`;
           const e = await enviarTextoInstancia(instancia, era.telefone_lead, msg);
           avisos.cancelamento = e.ok;
@@ -81,9 +88,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
   const data = String(b.data ?? "");
   const hora = String(b.hora ?? "");
-  const local = b.local === "capoeiras" || b.local === "centro" ? b.local : null;
+  const local = ehLocal(b.local) ? b.local : null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora) || !local) {
-    return NextResponse.json({ ok: false, error: "Informe dia, horário e consultório." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Informe dia, horário e local." }, { status: 400 });
   }
   const iso = new Date(`${data}T${hora}:00-03:00`);
   if (!Number.isFinite(iso.getTime())) return NextResponse.json({ ok: false, error: "Data inválida." }, { status: 400 });
@@ -134,7 +141,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         const nomeCerto = await nomeAtualDe(velho.telefone_lead, velho.nome_lead);
         const primeiro = nomeCerto ? nomeCerto.trim().split(/\s+/)[0] : "";
         const ola = (await conversaEmAndamento(velho.telefone_lead)) ? "" : primeiro ? `Olá, ${primeiro}! ` : "Olá! ";
-        const velhoLocal = velho.local === "capoeiras" || velho.local === "centro" ? ` (${CONSULTORIOS[velho.local].bairro})` : "";
+        const velhoLocal = rotuloDoLocal(velho.local);
         const msgCancela = `${ola}Passando para avisar que a sua consulta de *${formatarBR(velho.data_hora)}*${velhoLocal} foi cancelada, porque o horário foi alterado. Já te envio a confirmação do novo horário. 😊`;
         const e1 = await enviarTextoInstancia(instancia, velho.telefone_lead, msgCancela);
         avisos.cancelamento = e1.ok;

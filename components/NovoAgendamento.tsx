@@ -16,7 +16,8 @@ export function NovoAgendamento() {
   const [nome, setNome] = useState("");
   const [data, setData] = useState("");
   const [hora, setHora] = useState("");
-  const [local, setLocal] = useState<"capoeiras" | "centro" | "">("");
+  const [local, setLocal] = useState<"capoeiras" | "centro" | "domiciliar" | "">("");
+  const [valor, setValor] = useState("");
   const [confirmar, setConfirmar] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function NovoAgendamento() {
       const res = await fetch("/api/agenda/novo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ telefone, nome, data, hora, local, confirmar }),
+        body: JSON.stringify({ telefone, nome, data, hora, local, confirmar, valor }),
       });
       const d = (await res.json()) as { ok: boolean; error?: string; quando?: string; confirmado?: boolean; aviso?: string };
       if (!res.ok || !d.ok) {
@@ -70,6 +71,7 @@ export function NovoAgendamento() {
       setData("");
       setHora("");
       setLocal("");
+      setValor("");
       setTimeout(() => window.location.reload(), d.aviso ? 6000 : 1800);
     } catch {
       setErro("Falha de rede. Tente de novo.");
@@ -136,12 +138,17 @@ export function NovoAgendamento() {
             <input className={campo} type="time" step={900} value={hora} onChange={(e) => setHora(e.target.value)} />
           </label>
           <label>
-            <span className="mb-1 block text-[11.5px] font-medium text-ink-muted">Consultório *</span>
-            <select className={campo} value={local} onChange={(e) => setLocal(e.target.value as "capoeiras" | "centro" | "")}>
+            <span className="mb-1 block text-[11.5px] font-medium text-ink-muted">Local *</span>
+            <select className={campo} value={local} onChange={(e) => setLocal(e.target.value as "capoeiras" | "centro" | "domiciliar" | "")}>
               <option value="">Escolha…</option>
               <option value="capoeiras">Capoeiras</option>
               <option value="centro">Centro</option>
+              <option value="domiciliar">Domiciliar</option>
             </select>
+          </label>
+          <label>
+            <span className="mb-1 block text-[11.5px] font-medium text-ink-muted">Valor desta sessão (R$, opcional)</span>
+            <input className={campo} inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ex.: 150" />
           </label>
           <label className="flex items-end gap-2 pb-2.5 text-[12.5px] text-ink-muted">
             <input type="checkbox" checked={confirmar} onChange={(e) => setConfirmar(e.target.checked)} />

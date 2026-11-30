@@ -192,7 +192,7 @@ async function varrerSessoes(): Promise<void> {
     const nome = ((c.data?.[0] as { nome?: string | null } | undefined)?.nome ?? a.nome_lead ?? "").trim() || numeroBonito(a.telefone_lead);
     const sp = new Date(new Date(a.data_hora).getTime() - 3 * 3600 * 1000);
     const hora = `${String(sp.getUTCHours()).padStart(2, "0")}:${String(sp.getUTCMinutes()).padStart(2, "0")}`;
-    const onde = a.local === "capoeiras" || a.local === "centro" ? CONSULTORIOS[a.local].bairro : "";
+    const onde = a.local === "capoeiras" || a.local === "centro" ? CONSULTORIOS[a.local].bairro : a.local === "domiciliar" ? "Domiciliar" : "";
     await enviarAviso({ titulo: `🕑 Sessão às ${hora}`, corpo: `${nome}${onde ? ` · ${onde}` : ""}`, url: `/leads/${a.telefone_lead}`, tag: `sessao-${a.id}` });
   }
 }

@@ -6,9 +6,10 @@
 //   • o ideal é agrupar o dia em um só consultório (a lista de horários mostra qual é o "dia" de cada consultório).
 // Funções puras, sem acesso a banco.
 import { DURACAO_MIN } from "./horarios-atendimento";
+import { ROTULO_LOCAL_ATENDIMENTO, type LocalAtendimento } from "./locais";
 
-export type LocalId = "capoeiras" | "centro";
-export const NOME_LOCAL: Record<LocalId, string> = { capoeiras: "Capoeiras", centro: "Centro" };
+export type LocalId = LocalAtendimento;
+export const NOME_LOCAL: Record<LocalId, string> = ROTULO_LOCAL_ATENDIMENTO;
 
 /** Mínimo, em minutos, entre o FIM de uma sessão e o INÍCIO da próxima quando os consultórios são diferentes. */
 export const GAP_TROCA_MIN = 90;
@@ -33,7 +34,8 @@ export function conflitoDeslocamento(
   const fimMs = inicioMs + duracaoMin * 60000;
   const gap = GAP_TROCA_MIN * 60000;
   for (const c of compromissos) {
-    if (!c.local || c.local === local) continue;
+    // Cada domicílio é um endereço diferente: mesmo entre dois domiciliares é preciso tempo de deslocamento.
+    if (!c.local || (c.local === local && local !== "domiciliar")) continue;
     if (inicioMs < c.fim + gap && fimMs + gap > c.inicio) return c;
   }
   return null;

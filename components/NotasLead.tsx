@@ -19,7 +19,7 @@ export interface SessaoParaNota {
 
 const diaSP = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600000).toISOString().slice(0, 10);
 const dm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro" };
+const LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro", domiciliar: "Domiciliar" };
 const ROT: Record<string, string> = { compareceu: "realizada", agendado: "marcada", confirmado: "confirmada", faltou: "faltou" };
 
 /** Sessão sugerida para a anotação: a de hoje; senão, a mais recente que já passou. */

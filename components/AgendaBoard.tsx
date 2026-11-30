@@ -29,7 +29,7 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-const ROTULO_LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro" };
+const ROTULO_LOCAL: Record<string, string> = { capoeiras: "Capoeiras", centro: "Centro", domiciliar: "Domiciliar" };
 const ROTULO_ORIGEM: Record<string, string> = { google: "Google", meta: "Meta", instagram: "Instagram", indicacao: "Indicação", site: "Site" };
 
 function Chips({ a }: { a: AgendamentoView }) {

@@ -2,6 +2,7 @@ import { getClient } from "./db";
 import { Vendedor } from "./types";
 import { variantesTelefone } from "./telefone";
 import type { Compromisso, LocalId } from "./deslocamento";
+import { ehLocal } from "./locais";
 
 export async function getVendedorBySlug(slug: string): Promise<Vendedor | null> {
   try {
@@ -66,7 +67,7 @@ export async function getCompromissos(vendedorId: string, ignorarId?: string): P
       return {
         inicio,
         fim: inicio + (r.duracao_min ?? 60) * 60000,
-        local: r.local === "capoeiras" || r.local === "centro" ? (r.local as LocalId) : null,
+        local: ehLocal(r.local) ? (r.local as LocalId) : null,
       };
     });
   } catch {
@@ -482,7 +483,7 @@ export async function listarParaSync(): Promise<AgendamentoSync[]> {
 export async function remarcarAgendamento(
   id: string,
   dataHoraIso: string,
-  local: "capoeiras" | "centro",
+  local: LocalId,
   vendedorId?: string,
 ): Promise<{ ok: true } | { ok: false; conflito?: boolean; error: string }> {
   try {

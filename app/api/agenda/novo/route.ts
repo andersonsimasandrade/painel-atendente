@@ -10,6 +10,7 @@ import { registrarNaConversa } from "@/lib/confirmacao-envio";
 import { iniciarFluxoPosAgendamento } from "@/lib/pos-agendamento";
 import { variantesTelefone } from "@/lib/telefone";
 import { CONSULTORIOS, ORIENTACAO_ESTACIONAMENTO_CENTRO } from "@/lib/site";
+import { ehLocal } from "@/lib/locais";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,14 +36,17 @@ export async function POST(req: Request) {
   const nome = String(b.nome ?? "").trim().slice(0, 120) || null;
   const data = String(b.data ?? "");
   const hora = String(b.hora ?? "");
-  const local = b.local === "capoeiras" || b.local === "centro" ? b.local : null;
+  const local = ehLocal(b.local) ? b.local : null;
+  // Valor combinado desta sessão (opcional): aceita "150" ou "150,00".
+  const valorTxt = String(b.valor ?? "").replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  const valor = valorTxt && Number.isFinite(Number(valorTxt)) && Number(valorTxt) >= 0 && Number(valorTxt) < 100000 ? Number(valorTxt) : null;
   const confirmar = b.confirmar === true;
 
   if (telefone.length < 10 || telefone.length > 15)
     return NextResponse.json({ ok: false, error: "Informe o WhatsApp com DDD." }, { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora))
     return NextResponse.json({ ok: false, error: "Informe dia e horário." }, { status: 400 });
-  if (!local) return NextResponse.json({ ok: false, error: "Escolha o consultório." }, { status: 400 });
+  if (!local) return NextResponse.json({ ok: false, error: "Escolha o local do atendimento." }, { status: 400 });
 
   const iso = new Date(`${data}T${hora}:00-03:00`).toISOString();
   if (!Number.isFinite(new Date(iso).getTime()))
@@ -81,6 +85,8 @@ export async function POST(req: Request) {
     );
   }
 
+  if (valor !== null) await getClient().from("agendamentos").update({ valor }).eq("id", criado.id);
+
   // Número novo: a marcação já cadastra o lead (assim ele aparece em Leads e no funil).
   try {
     if (!(await resolverLead(telefone))) {
@@ -106,7 +112,7 @@ export async function POST(req: Request) {
   }
 
   const quando = formatarBR(iso);
-  const cons = CONSULTORIOS[local];
+  const ondeCurto = local === "domiciliar" ? "domiciliar" : CONSULTORIOS[local].bairro;
   let confirmado = false;
   let enviadas: string[] = []; // o que de fato foi ao paciente (aparece na conversa do painel)
   if (confirmar) {
@@ -123,7 +129,7 @@ export async function POST(req: Request) {
     if (fluxo.erro) console.error("[agenda/novo] mensagens pós-agendamento:", fluxo.erro);
   }
 
-  await registrarNaConversa(telefone, enviadas.length ? enviadas : [`🗒 Registro interno (NÃO foi enviado ao paciente): consulta marcada para ${quando} (${cons.bairro}).`]);
+  await registrarNaConversa(telefone, enviadas.length ? enviadas : [`🗒 Registro interno (NÃO foi enviado ao paciente): consulta marcada para ${quando} (${ondeCurto}).`]);
 
-  return NextResponse.json({ ok: true, id: criado.id, quando, local: cons.bairro, confirmado, aviso: aviso || undefined });
+  return NextResponse.json({ ok: true, id: criado.id, quando, local: ondeCurto, confirmado, aviso: aviso || undefined });
 }

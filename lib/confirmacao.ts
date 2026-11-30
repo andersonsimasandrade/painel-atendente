@@ -1,5 +1,6 @@
 import { CONSULTORIOS, CREFITO, ORIENTACAO_ESTACIONAMENTO_CENTRO } from "@/lib/site";
 import { formatarBR } from "@/lib/slots";
+import type { LocalAtendimento } from "@/lib/locais";
 
 // Confirmação de consulta enviada pelo painel e pelo robô, em DUAS mensagens curtas (nada de mensagem gigante):
 //   1ª) o aviso e o pedido de confirmação: data e horário em parágrafos separados, e o CONFIRMO.
@@ -17,7 +18,7 @@ function hora(iso: string, somarMin = 0): string {
 interface Dados {
   nome: string | null;
   iso: string;
-  local: "capoeiras" | "centro";
+  local: LocalAtendimento;
   primeiraVez: boolean;
   duracaoMin?: number;
   remarcada?: boolean; // consulta trocada de dia/horário: texto de "nova data"
@@ -38,7 +39,7 @@ export function prazoRemarcacao(iso: string, agora = Date.now()): string | null 
 /** As mensagens de confirmação, na ordem de envio. */
 export function partesConfirmacao(o: Dados): string[] {
   const dur = o.duracaoMin && o.duracaoMin > 0 ? o.duracaoMin : 60;
-  const cons = CONSULTORIOS[o.local];
+  const cons = o.local === "domiciliar" ? null : CONSULTORIOS[o.local];
   const primeiro = o.nome ? o.nome.trim().split(/\s+/)[0] : "";
   const ola = o.semSaudacao ? "" : primeiro ? `Olá, ${primeiro}! ` : "Olá! ";
   const completo = formatarBR(o.iso); // "quinta, 19/11, às 14:00"
@@ -68,16 +69,18 @@ export function partesConfirmacao(o: Dados): string[] {
       `Reservei a sua consulta:\n\n` +
       `${bloco}\n\n` +
       `A sessão dura ${dur} minutos, é individual e reúne a avaliação do seu quadro e as técnicas manuais na mesma hora. ` +
-      `Se tiver exames, leve, e use roupa confortável e folgada.\n\n` +
+      `Se tiver exames, ${o.local === "domiciliar" ? "deixe separado" : "leve"}, e use roupa confortável e folgada.\n\n` +
       `✅ Responda *CONFIRMO* para garantir o seu horário${prazo ? ` (para remarcar, é só avisar com ${prazo} de antecedência)` : ""}.\n\n` +
       `Para eu já te receber com atenção: o que mais tem te incomodado e há quanto tempo?`;
   }
 
   const segunda =
     `📅 *${dia}, às ${inicio}*\n\n` +
-    `📍 *${cons.nome}* (${cons.complemento})\n${cons.linhaEndereco}\n\n` +
-    (o.local === "centro" ? `${ORIENTACAO_ESTACIONAMENTO_CENTRO}\n\n` : "") +
-    `🗺 Google Maps:\n${cons.mapaUrl}`;
+    (cons
+      ? `📍 *${cons.nome}* (${cons.complemento})\n${cons.linhaEndereco}\n\n` +
+        (o.local === "centro" ? `${ORIENTACAO_ESTACIONAMENTO_CENTRO}\n\n` : "") +
+        `🗺 Google Maps:\n${cons.mapaUrl}`
+      : `🏠 *Atendimento domiciliar*, no seu endereço.`);
 
   return [primeira, segunda];
 }

@@ -4,6 +4,7 @@ import { listarParaSync } from "@/lib/agenda";
 import { TIPOS } from "@/lib/tarefas-tipos";
 import { tarefasParaAgenda } from "@/lib/tarefas";
 import { CONSULTORIOS } from "@/lib/site";
+import { getClient } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,19 @@ function ok(req: Request): boolean {
 export async function GET(req: Request) {
   if (!ok(req)) return NextResponse.json({ ok: false, error: "Não autorizado." }, { status: 401 });
   const itens = await listarParaSync();
+  // Domiciliar: o endereço do evento é o do cadastro do paciente (para abrir o mapa direto do Google Agenda).
+  const casas = new Map<string, string>();
+  const telsCasa = itens.filter((a) => a.local === "domiciliar" && a.telefone).map((a) => a.telefone);
+  if (telsCasa.length) {
+    const r = await getClient().from("ff_contatos").select("telefone, logradouro, numero, complemento, bairro, cidade, uf, cep").in("telefone", telsCasa);
+    for (const c of (r.data ?? []) as Record<string, string | null>[]) {
+      const rua = [c.logradouro, c.numero, c.complemento].filter(Boolean).join(", ");
+      const cidade = [c.cidade, c.uf].filter(Boolean).join("/");
+      casas.set(String(c.telefone), [rua, c.bairro, cidade, c.cep].filter(Boolean).join(" - "));
+    }
+  }
   const eventos = itens.map((a) => {
+    const emCasa = a.local === "domiciliar";
     const cons = a.local === "capoeiras" || a.local === "centro" ? CONSULTORIOS[a.local] : null;
     const ini = new Date(a.data_hora);
     const fim = new Date(ini.getTime() + a.duracao_min * 60000);
@@ -33,11 +46,11 @@ export async function GET(req: Request) {
       id: a.id,
       cancelado: a.status === "cancelado",
       status: a.status,
-      titulo: `Fisioterapia${trinks ? " · Trinks / Arlete" : cons ? ` · ${cons.bairro}` : ""}: ${a.nome ?? (a.telefone || "Paciente")}`,
+      titulo: `Fisioterapia${trinks ? " · Trinks / Arlete" : emCasa ? " · Domiciliar" : cons ? ` · ${cons.bairro}` : ""}: ${a.nome ?? (a.telefone || "Paciente")}`,
       inicio: ini.toISOString(),
       fim: fim.toISOString(),
-      local: cons ? `${cons.nome} — ${cons.linhaEndereco}` : "",
-      descricao: `Paciente: ${a.nome ?? "—"}\nWhatsApp: ${a.telefone ? `https://wa.me/${a.telefone}` : "sem número"}\nConsultório: ${cons ? cons.bairro : "-"}
+      local: emCasa ? casas.get(a.telefone) ?? "" : cons ? `${cons.nome} — ${cons.linhaEndereco}` : "",
+      descricao: `Paciente: ${a.nome ?? "—"}\nWhatsApp: ${a.telefone ? `https://wa.me/${a.telefone}` : "sem número"}\nLocal: ${emCasa ? "Domiciliar" : cons ? cons.bairro : "-"}
 Origem: ${trinks ? "Trinks / Arlete (remarcar no Trinks)" : a.origem ?? "—"}\nStatus: ${a.status}${a.local === "centro" ? "\n⚠ Reservar a sala no Centro" : ""}`,
     };
   });
