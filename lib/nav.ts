@@ -34,6 +34,7 @@ export const ITENS_NAV: ItemNav[] = [
   { href: "/prioridades", label: "Prioridades", icone: "flag", grupo: "atendimento" },
   { href: "/funil", label: "Funil", icone: "funnel", grupo: "atendimento" },
   { href: "/atendimento", label: "Atendimento", icone: "headset", grupo: "atendimento" },
+  { href: "/financeiro", label: "Financeiro", icone: "trend", grupo: "clinico", admin: true },
   { href: "/exercicios", label: "Exercícios", icone: "dumbbell", grupo: "clinico", admin: true },
   { href: "/recibos", label: "Recibos", icone: "check", grupo: "clinico", admin: true },
   { href: "/instagram", label: "Instagram", icone: "instagram", grupo: "canais", admin: true },

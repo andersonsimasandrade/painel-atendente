@@ -517,6 +517,11 @@ export default async function LeadDetailPage({
           delay={90}
         >
           <SessoesPaciente telefone={lead.telefone} nome={lead.nome} sessoes={sessoesInfo.sessoes} pacote={sessoesInfo.pacote} temPlanoAtivo={prescricoes.some((p) => p.ativa)} cobrancaAtiva={asaasConfigurado()} />
+          {sess?.papel !== "vendedor" && (
+            <Link href={`/financeiro?paciente=${encodeURIComponent(lead.telefone)}`} className="mt-3 inline-block text-[12.5px] font-semibold text-brand">
+              Ver e registrar pagamentos →
+            </Link>
+          )}
         </Panel>
 
 
