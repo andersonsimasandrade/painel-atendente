@@ -245,8 +245,8 @@ export function SessoesPaciente({
                     Faltou
                   </button>
                 )}
-                {(s.status === "agendado" || s.status === "confirmado") && !passou && (
-                  <Remarcar a={{ id: s.id, data_hora: s.data_hora, local: s.local }} visivel onFeito={() => router.refresh()} />
+                {(s.status === "agendado" || s.status === "confirmado" || s.status === "faltou") && (
+                  <Remarcar a={{ id: s.id, data_hora: s.data_hora, local: s.local }} passada={passou || s.status === "faltou"} visivel onFeito={() => router.refresh()} />
                 )}
                 {s.status === "compareceu" && (
                   <button type="button" disabled={ocupado === s.id} className={btn} onClick={() => void presenca(s.id, "agendado")}>

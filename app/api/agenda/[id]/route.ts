@@ -23,7 +23,7 @@ function rotuloDoLocal(l: string | null): string {
 // PATCH /api/agenda/[id]
 //   { data: "AAAA-MM-DD", hora: "HH:MM", local: "capoeiras"|"centro" } → REMARCAR (muda também no Google Agenda)
 //   { cancelar: true }                                                 → CANCELAR (some do Google Agenda)
-// Consultor (papel vendedor) só mexe na própria agenda.
+// Consultor (papel vendedor) só mexe na própria agenda. Horário que já passou nunca gera aviso ao paciente.
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const sess = await getSessao();
   if (!sess) return NextResponse.json({ ok: false, error: "Não autorizado." }, { status: 401 });
@@ -64,7 +64,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     // Aviso de desmarcação ao paciente: deixa registrado e evita mal-entendidos.
     let avisos: { cancelamento: boolean } | undefined;
-    if (b.avisar !== false && era && (era.status === "agendado" || era.status === "confirmado")) {
+    if (b.avisar !== false && era && (era.status === "agendado" || era.status === "confirmado") && new Date(era.data_hora).getTime() > Date.now()) {
       avisos = { cancelamento: false };
       try {
         const v = await getClient().from("vendedores").select("instancia_whatsapp").eq("id", era.vendedor_id).limit(1);
@@ -138,7 +138,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   // O lembrete do dia da consulta (3h antes) já é reprogramado pela remarcação para o novo horário.
   let avisos: { cancelamento: boolean; confirmacao: boolean } | undefined;
   const mudou = !!velho && (new Date(velho.data_hora).getTime() !== iso.getTime() || velho.local !== local);
-  if (b.avisar !== false && velho && mudou && (velho.status === "agendado" || velho.status === "confirmado")) {
+  if (b.avisar !== false && velho && mudou && (velho.status === "agendado" || velho.status === "confirmado") && new Date(velho.data_hora).getTime() > Date.now()) {
     avisos = { cancelamento: false, confirmacao: false };
     try {
       const v = await getClient().from("vendedores").select("instancia_whatsapp").eq("id", velho.vendedor_id).limit(1);

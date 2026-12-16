@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { HistoricoAgendamento } from "@/components/HistoricoAgendamento";
 
-export function Remarcar({ a, onFeito, visivel = false }: { a: { id: string; data_hora: string; local: string | null }; onFeito: () => void; visivel?: boolean }) {
+/** `passada`: a hora marcada já passou (ou está como falta): o paciente não recebe aviso, só a agenda se corrige. */
+export function Remarcar({ a, onFeito, visivel = false, passada = false }: { a: { id: string; data_hora: string; local: string | null }; onFeito: () => void; visivel?: boolean; passada?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const dt = new Date(new Date(a.data_hora).getTime() - 3 * 3600 * 1000).toISOString();
   const [data, setData] = useState(dt.slice(0, 10));
@@ -11,7 +12,7 @@ export function Remarcar({ a, onFeito, visivel = false }: { a: { id: string; dat
   const [local, setLocal] = useState<"capoeiras" | "centro" | "domiciliar">(a.local === "centro" || a.local === "domiciliar" ? a.local : "capoeiras");
   const [msg, setMsg] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [avisar, setAvisar] = useState(true);
+  const [avisar, setAvisar] = useState(!passada);
 
   async function enviar(corpo: Record<string, unknown>, texto: string) {
     setSalvando(true);
@@ -65,18 +66,24 @@ export function Remarcar({ a, onFeito, visivel = false }: { a: { id: string; dat
         <option value="centro" style={{ color: "var(--c-ink)", background: "var(--c-surface2)" }}>Centro</option>
         <option value="domiciliar" style={{ color: "var(--c-ink)", background: "var(--c-surface2)" }}>Domiciliar</option>
       </select>
-      <label className="flex w-full items-center gap-2 text-[11.5px] text-ink-muted">
-        <input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} />
-        Avisar o paciente pelo WhatsApp (remarcar: cancelamento do horário antigo + confirmação da nova data · cancelar: aviso de desmarcação)
-      </label>
-      <button type="button" disabled={salvando} onClick={() => void enviar({ data, hora, local, avisar }, "Remarcada. O Google Agenda atualiza em poucos minutos.")} className="rounded-lg bg-brand px-2.5 py-1 text-[12px] font-semibold text-[#04140d] disabled:opacity-50">
+      {passada ? (
+        <span className="w-full text-[11.5px] text-ink-muted">
+          Esta hora já passou: o paciente não recebe aviso. Se ele trocou o horário, remarque ou cancele aqui para não contar como falta.
+        </span>
+      ) : (
+        <label className="flex w-full items-center gap-2 text-[11.5px] text-ink-muted">
+          <input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} />
+          Avisar o paciente pelo WhatsApp (remarcar: cancelamento do horário antigo + confirmação da nova data · cancelar: aviso de desmarcação)
+        </label>
+      )}
+      <button type="button" disabled={salvando} onClick={() => void enviar({ data, hora, local, avisar: avisar && !passada }, "Remarcada. O Google Agenda atualiza em poucos minutos.")} className="rounded-lg bg-brand px-2.5 py-1 text-[12px] font-semibold text-[#04140d] disabled:opacity-50">
         Remarcar
       </button>
       <button
         type="button"
         disabled={salvando}
         onClick={() => {
-          if (window.confirm(`Cancelar esta consulta? O evento sai do Google Agenda.${avisar ? " O paciente será avisado pelo WhatsApp." : ""}`)) void enviar({ cancelar: true, avisar }, "Cancelada.");
+          if (window.confirm(`Cancelar esta consulta? O evento sai do Google Agenda.${avisar && !passada ? " O paciente será avisado pelo WhatsApp." : ""}`)) void enviar({ cancelar: true, avisar: avisar && !passada }, "Cancelada.");
         }}
         className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[12px] font-semibold text-red-300 disabled:opacity-50"
       >
