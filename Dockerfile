@@ -31,9 +31,14 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-COPY --from=build /app/public ./public
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+
+# O Next grava o cache (imagens, páginas pré-renderizadas) em /app/.next/cache.
+# Essa pasta não vem do build, então é criada aqui com dono "node"; sem isso o
+# log mostra "EACCES: permission denied, mkdir '/app/.next/cache'".
+RUN mkdir -p /app/.next/cache && chown -R node:node /app/.next
 
 # Não roda como root.
 USER node
